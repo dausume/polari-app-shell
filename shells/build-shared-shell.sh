@@ -74,10 +74,7 @@ PYNATIVES
 fi
 
 # a stable launcher name every per-app .deb calls
-cat > "$DEBROOT/usr/bin/polari-app-shell" <<EOF
-#!/bin/sh
-exec $APPDIR/bin/polari-shell "\$@"
-EOF
+cp "$ROOT/shells/polari-app-shell.sh" "$DEBROOT/usr/bin/polari-app-shell"
 chmod 755 "$DEBROOT/usr/bin/polari-app-shell"
 INSTALLED_KB=$(du -sk "$DEBROOT$APPDIR" | cut -f1)
 cat > "$DEBROOT/DEBIAN/control" <<EOF
@@ -86,7 +83,7 @@ Version: $VERSION
 Section: web
 Priority: optional
 Architecture: amd64
-Depends: libnss3-tools
+Depends: libnss3-tools, openjdk-17-jre | java17-runtime, libgtk-3-0, libnss3, libasound2
 Installed-Size: $INSTALLED_KB
 Maintainer: Polari <polari@localhost>
 Description: Polari/Isle app shell — SHARED runtime
