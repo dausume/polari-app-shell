@@ -77,7 +77,13 @@ case "$VERB" in
                 if cli_accepts isle-bootstrap --tier || cli_accepts onboard --tier; then BARGS+=(--tier hardware)
                 else BARGS+=(--host); warn "this isle CLI has no HARDWARE tier yet — joining as an isle MEMBER; hardware apps will say they cannot reach this machine's devices until the isle side ships the tier"; fi ;;
         esac
-        run bash "$TMP" "${BARGS[@]}"; rm -f "$TMP"
+        run bash "$TMP" "${BARGS[@]}"
+        BOOTSTRAP_STATUS=$?
+        rm -f "$TMP"
+        if [ "$BOOTSTRAP_STATUS" -ne 0 ]; then
+            warn "Onboarding incomplete: bootstrap failed (exit $BOOTSTRAP_STATUS). Keep completed steps and retry after resolving the failure."
+            exit "$BOOTSTRAP_STATUS"
+        fi
         [ "$TIER" = hardware ] && ok "requested tier: hardware (recorded for the core's topology once the tier exists)"
         exit 0 ;;
     stick)
