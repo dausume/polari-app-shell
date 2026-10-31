@@ -26,6 +26,13 @@ public final class HostInstall {
 
     private HostInstall() {}
 
+    public static List<String> capabilityCommand(String profile) {
+        if (!List.of("mesh-app", "polari-instance", "hardware-vm", "shell-app").contains(profile))
+            throw new IllegalArgumentException("unsupported capability profile");
+        return List.of("pkexec", "isle", "capabilities", "enable", profile);
+    }
+
+
     public static boolean validName(String name) {
         return name != null && NAME.matcher(name).matches();
     }

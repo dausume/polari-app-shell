@@ -328,6 +328,25 @@ final class ShellFrame {
             }
             return o;
         });
+        bridge.on("device.context", p -> {
+            JsonObject o = new JsonObject();
+            try {
+                HostProcess.Result r = HostProcess.run(java.util.List.of("isle", "capabilities", "status", "--json"), 60);
+                o.addProperty("ok", r.exitCode == 0);
+                if (r.exitCode == 0) o.add("report", com.google.gson.JsonParser.parseString(r.output));
+                else o.addProperty("error", r.output);
+            } catch (Exception e) { o.addProperty("ok", false); o.addProperty("error", e.toString()); }
+            return o;
+        });
+        bridge.on("device.enableCapabilities", p -> {
+            JsonObject o = new JsonObject();
+            try {
+                String profile = p.has("profile") ? p.get("profile").getAsString() : "";
+                HostProcess.Result r = HostProcess.run(org.polari.shell.core.host.HostInstall.capabilityCommand(profile), 600);
+                o.addProperty("ok", r.exitCode == 0); o.addProperty("output", r.output);
+            } catch (Exception e) { o.addProperty("ok", false); o.addProperty("error", e.toString()); }
+            return o;
+        });
         bridge.on("store.available", p -> {
             // lets the page know a native install path exists here
             JsonObject o = new JsonObject();

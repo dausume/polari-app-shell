@@ -12,6 +12,13 @@ import org.polari.shell.core.host.HostInstall;
 class HostInstallTest {
 
     @Test
+    void capabilitySetupHasNoRemoteTargetAndRejectsUnlistedProfiles() {
+        assertEquals(List.of("pkexec", "isle", "capabilities", "enable", "hardware-vm"), HostInstall.capabilityCommand("hardware-vm"));
+        for (String bad : List.of("econ-core", "hardware-vm --device econ-core", "; reboot", ""))
+            assertThrows(IllegalArgumentException.class, () -> HostInstall.capabilityCommand(bad));
+    }
+
+    @Test
     void acceptsCatalogNames() {
         assertTrue(HostInstall.validName("polari"));
         assertTrue(HostInstall.validName("odoo"));
