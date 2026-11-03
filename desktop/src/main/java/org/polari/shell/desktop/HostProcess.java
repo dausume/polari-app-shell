@@ -19,11 +19,17 @@ public final class HostProcess {
         public final String output;
         Result(int exitCode, String output) {
             this.exitCode = exitCode;
-            this.output = output;
+            this.output = plainOutput(output);
         }
     }
 
     private HostProcess() {}
+
+    static String plainOutput(String output) {
+        // Terminal controls have no meaning in a web result panel.
+        return output.replaceAll("\u001B\\[[0-?]*[ -/]*[@-~]", "")
+                .replaceAll("\u001B\\][^\u0007\u001B]*(?:\u0007|\u001B\\\\)", "");
+    }
 
     public static Result run(List<String> argv, long timeoutSeconds)
             throws Exception {

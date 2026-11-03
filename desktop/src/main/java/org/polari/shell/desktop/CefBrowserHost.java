@@ -52,6 +52,13 @@ final class CefBrowserHost {
         builder.addJcefArgs(
                 "--disable-features=ThirdPartyCookiePhaseout,"
                 + "BlockThirdPartyCookies,TrackingProtection3pcd");
+        // CEF #3912: the bundled Linux helper retains protected stack
+        // frames across fork. Rotating the canary then aborts utility
+        // processes on return. Keep normal stack protection, but do not
+        // rotate its canary until our native helper supports that change.
+        if (System.getProperty("os.name", "").startsWith("Linux")) {
+            builder.addJcefArgs("--change-stack-guard-on-fork=disable");
+        }
         builder.setAppHandler(new MavenCefAppHandlerAdapter() {});
         app = builder.build();
         client = app.createClient();

@@ -15,8 +15,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION=0.1.0
 OUTPUT="$ROOT/dist"
 NATIVES=""
+RUNTIME=""
 while [ $# -gt 0 ]; do case "$1" in
     --jcef-natives) NATIVES="$2"; shift 2 ;;
+    --runtime-image) RUNTIME="$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
     --output) OUTPUT="$2"; shift 2 ;;
     -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
@@ -31,14 +33,21 @@ IMG="$STAGE/image"
 rm -rf "$STAGE"; mkdir -p "$IMG" "$OUTPUT"
 
 echo "==> 1/4 installDist (all jars + deps into one dir)"
-(cd "$ROOT" && ./gradlew :desktop:installDist -q)
+(cd "$ROOT" && ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx512m :desktop:installDist -q)
 DIST="$ROOT/desktop/build/install/desktop"
 [ -d "$DIST/lib" ] || { echo "installDist produced no lib/ — build failed"; exit 1; }
 
 echo "==> 2/4 jpackage app-image (bundled runtime, shared by all launchers)"
 # jlink a minimal runtime from the modules the app + JavaFX need.
 MAINJAR=$(cd "$DIST/lib" && ls desktop*.jar | head -1)
+RUNTIME_ARGS=()
+if [ -n "$RUNTIME" ]; then
+    [ -f "$RUNTIME/lib/server/libjvm.so" ] && [ -f "$RUNTIME/release" ] \
+        || { echo "invalid existing Java runtime"; exit 1; }
+    RUNTIME_ARGS=(--runtime-image "$RUNTIME")
+fi
 jpackage \
+    "${RUNTIME_ARGS[@]}" \
     --type app-image \
     --name polari-shell \
     --app-version "$VERSION" \
