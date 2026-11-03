@@ -70,6 +70,18 @@ final class CefBrowserHost {
                     org.cef.browser.CefFrame frame, long queryId,
                     String request, boolean persistent,
                     CefQueryCallback callback) {
+                try {
+                    var envelope = com.google.gson.JsonParser.parseString(request).getAsJsonObject();
+                    String type = envelope.has("type") ? envelope.get("type").getAsString() : "";
+                    if (type.startsWith("security.") && !org.polari.shell.core.host.SecurityToggle.allowedFrame(
+                            inst.webUrl, frame == null ? "" : frame.getURL(), frame != null && frame.isMain())) {
+                        callback.failure(403, "Security settings require the configured frontend's main frame");
+                        return true;
+                    }
+                } catch (Exception invalid) {
+                    callback.failure(400, "Invalid native request");
+                    return true;
+                }
                 callback.success(bridge.dispatch(request));
                 return true;
             }

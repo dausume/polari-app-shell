@@ -224,6 +224,27 @@ final class ShellFrame {
 
     private BridgeRouter buildBridge() {
         BridgeRouter bridge = new BridgeRouter();
+        final String securityFrontend = current.config.webUrl;
+        for (String method : java.util.List.of("security.status", "security.set")) {
+            bridge.on(method, p -> {
+                JsonObject out = new JsonObject();
+                try {
+                    String action = method.equals("security.status") ? "status" : p.get("action").getAsString();
+                    if (method.equals("security.set") && !java.util.List.of("enable", "disable").contains(action))
+                        throw new IllegalArgumentException("unsupported security change");
+                    HostProcess.Result result = HostProcess.run(
+                            org.polari.shell.core.host.SecurityToggle.command(action, securityFrontend), 180);
+                    out.addProperty("ok", result.exitCode == 0);
+                    out.addProperty("exitCode", result.exitCode);
+                    out.addProperty("cancelled", result.exitCode == 126);
+                    out.addProperty("output", result.output);
+                    if (result.exitCode == 0) out.add("state", com.google.gson.JsonParser.parseString(result.output));
+                } catch (Exception e) {
+                    out.addProperty("ok", false); out.addProperty("error", e.getMessage());
+                }
+                return out;
+            });
+        }
         bridge.on("shell.info", p -> {
             JsonObject o = new JsonObject();
             o.addProperty("shellVersion", "0.1.0");
