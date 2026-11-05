@@ -79,7 +79,7 @@ public final class HostInstall {
 
     /**
      * unin-4: non-privileged "is this mesh-app deployed HERE?" —
-     * `test -d /etc/isle-mesh/apps/<name>`. Exit 0 = deployed on
+     * `isle app status <name>`. JSON provides runtime and route evidence on
      * this device (the dpkg query only sees launcher debs). Fixed
      * argv, allowlisted name, so no path traversal is possible.
      *
@@ -91,7 +91,30 @@ public final class HostInstall {
                     "refused: not an installable catalog name: "
                     + name);
         }
-        return List.of("test", "-d", "/etc/isle-mesh/apps/" + name);
+        return List.of("isle", "app", "status", name);
+    }
+
+    /** Fixed shared device-operation commands; no paths or shell fragments. */
+    public static List<String> operationCommand(String action, String id) {
+        if (!List.of("status", "retry").contains(action) || id == null || !id.matches("[a-f0-9]{32}"))
+            throw new IllegalArgumentException("invalid operation action/id");
+        return action.equals("retry") ? List.of("pkexec", "isle", "operation", "retry", id)
+                : List.of("isle", "operation", "status", id);
+    }
+
+    public static List<String> updateCommand(String action, String release) {
+        if (action.equals("plan")) return List.of("isle", "update", "plan");
+        if (!action.equals("apply") || release == null || !release.matches("[a-f0-9]{64}"))
+            throw new IllegalArgumentException("invalid release action/id");
+        return List.of("pkexec", "isle", "update", "apply", release);
+    }
+
+    public static List<String> reconcileCommand() { return List.of("pkexec", "isle", "reconcile"); }
+
+    /** Extract only our generated ID; arbitrary command output is never executed. */
+    public static String operationId(String output) {
+        var match = Pattern.compile("(?m)^Operation: ([a-f0-9]{32})$").matcher(output);
+        return match.find() ? match.group(1) : "";
     }
 
     /** Non-privileged status/list — no pkexec, safe to run freely. */

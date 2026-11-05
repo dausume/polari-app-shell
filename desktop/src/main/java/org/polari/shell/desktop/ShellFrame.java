@@ -343,6 +343,7 @@ final class ShellFrame {
                 o.addProperty("ok", r.exitCode == 0);
                 o.addProperty("exitCode", r.exitCode);
                 o.addProperty("output", r.output);
+                o.addProperty("operationId", org.polari.shell.core.host.HostInstall.operationId(r.output));
             } catch (Exception e) {
                 o.addProperty("ok", false);
                 o.addProperty("error", e.toString());
@@ -365,9 +366,31 @@ final class ShellFrame {
                 String profile = p.has("profile") ? p.get("profile").getAsString() : "";
                 HostProcess.Result r = HostProcess.run(org.polari.shell.core.host.HostInstall.capabilityCommand(profile), 600);
                 o.addProperty("ok", r.exitCode == 0); o.addProperty("output", r.output);
+                o.addProperty("operationId", org.polari.shell.core.host.HostInstall.operationId(r.output));
             } catch (Exception e) { o.addProperty("ok", false); o.addProperty("error", e.toString()); }
             return o;
         });
+        for (String method : java.util.List.of("operation.status", "operation.retry", "device.updatePlan", "device.updateApply", "device.reconcile")) {
+            bridge.on(method, p -> {
+                JsonObject o = new JsonObject();
+                try {
+                    java.util.List<String> cmd;
+                    if (method.startsWith("operation.")) cmd = org.polari.shell.core.host.HostInstall.operationCommand(
+                            method.substring("operation.".length()), p.get("id").getAsString());
+                    else if (method.equals("device.reconcile")) cmd = org.polari.shell.core.host.HostInstall.reconcileCommand();
+                    else cmd = org.polari.shell.core.host.HostInstall.updateCommand(
+                            method.equals("device.updatePlan") ? "plan" : "apply", p.has("releaseId") ? p.get("releaseId").getAsString() : "");
+                    HostProcess.Result r = HostProcess.run(cmd, 900);
+                    o.addProperty("ok", r.exitCode == 0); o.addProperty("exitCode", r.exitCode);
+                    o.addProperty("cancelled", r.exitCode == 126 || r.exitCode == 130);
+                    o.addProperty("output", r.output);
+                    o.addProperty("operationId", org.polari.shell.core.host.HostInstall.operationId(r.output));
+                    if (r.exitCode == 0 && (method.equals("operation.status") || method.equals("device.updatePlan")))
+                        o.add("state", com.google.gson.JsonParser.parseString(r.output));
+                } catch (Exception e) { o.addProperty("ok", false); o.addProperty("error", e.toString()); }
+                return o;
+            });
+        }
         bridge.on("store.available", p -> {
             // lets the page know a native install path exists here
             JsonObject o = new JsonObject();
@@ -411,11 +434,14 @@ final class ShellFrame {
                 o.addProperty("version", r.exitCode == 0
                         ? r.output.trim() : "");
                 // unin-4: mesh-apps deploy as compose projects, not
-                // debs — a plain dir test says "runs HERE"
+                // debs — inspect shared CLI runtime/route evidence, never a directory.
                 HostProcess.Result d = HostProcess.run(
                         org.polari.shell.core.host.HostInstall
-                                .meshDeployedCommand(name), 10);
-                o.addProperty("deployed", d.exitCode == 0);
+                                .meshDeployedCommand(name), 30);
+                if (d.exitCode != 0) throw new IllegalStateException(d.output);
+                JsonObject deployment = com.google.gson.JsonParser.parseString(d.output.trim()).getAsJsonObject();
+                o.add("deployment", deployment);
+                o.addProperty("deployed", deployment.has("deployed") && deployment.get("deployed").getAsBoolean());
             } catch (Exception e) {
                 o.addProperty("ok", false);
                 o.addProperty("error", e.toString());
@@ -447,6 +473,7 @@ final class ShellFrame {
                 o.addProperty("ok", r.exitCode == 0);
                 o.addProperty("exitCode", r.exitCode);
                 o.addProperty("output", r.output);
+                o.addProperty("operationId", org.polari.shell.core.host.HostInstall.operationId(r.output));
             } catch (Exception e) {
                 o.addProperty("ok", false);
                 o.addProperty("error", e.toString());

@@ -10,6 +10,19 @@ import org.junit.jupiter.api.Test;
 import org.polari.shell.core.host.HostInstall;
 
 class HostInstallTest {
+    @Test
+    void sharedUpdateRetryAndJournalCommands() {
+        String id = "a".repeat(32), release = "b".repeat(64);
+        assertEquals(List.of("isle", "operation", "status", id), HostInstall.operationCommand("status", id));
+        assertEquals(List.of("pkexec", "isle", "operation", "retry", id), HostInstall.operationCommand("retry", id));
+        assertEquals(List.of("pkexec", "isle", "update", "apply", release), HostInstall.updateCommand("apply", release));
+        assertEquals(List.of("isle", "update", "plan"), HostInstall.updateCommand("plan", ""));
+        assertEquals(List.of("pkexec", "isle", "reconcile"), HostInstall.reconcileCommand());
+        assertEquals(id, HostInstall.operationId("Operation: " + id + "\nfailed\n"));
+        assertThrows(IllegalArgumentException.class, () -> HostInstall.operationCommand("retry", "../bad"));
+        assertThrows(IllegalArgumentException.class, () -> HostInstall.updateCommand("apply", "latest; reboot"));
+    }
+
 
     @Test
     void capabilitySetupHasNoRemoteTargetAndRejectsUnlistedProfiles() {
@@ -40,9 +53,9 @@ class HostInstallTest {
 
     @Test
     void commandIsFixedArgvWithNameIsolated() {
-        List<String> cmd = HostInstall.installCommand("odoo");
-        assertEquals(List.of("pkexec", "isle", "store", "install",
-                "odoo", "--yes"), cmd);
+        for (String name : List.of("odoo", "board-engines", "whoami")) {
+            assertEquals(List.of("pkexec", "isle", "store", "install", name, "--yes"), HostInstall.installCommand(name));
+        }
     }
 
     @Test
@@ -94,8 +107,7 @@ class HostInstallTest {
     @Test
     void meshDeployedIsFixedReadOnlyArgv() {
         // unin-4: deployed-here probe — unprivileged, traversal-proof
-        assertEquals(List.of("test", "-d",
-                "/etc/isle-mesh/apps/whoami"),
+        assertEquals(List.of("isle", "app", "status", "whoami"),
                 HostInstall.meshDeployedCommand("whoami"));
         assertFalse(HostInstall.meshDeployedCommand("whoami")
                 .contains("pkexec"));
