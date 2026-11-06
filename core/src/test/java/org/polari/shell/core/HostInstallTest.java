@@ -11,6 +11,21 @@ import org.polari.shell.core.host.HostInstall;
 
 class HostInstallTest {
     @Test
+    void providerAndRestartUseSharedCli() {
+        for (String name : List.of("electronics", "analysis")) {
+            assertEquals(List.of("pkexec", "isle", "polari", "instance", "deploy", "--name", name,
+                "--role", "frontend", "--modules", "", "--backend-url", "https://api.polari.isle",
+                "--frontend-origin", "https://" + name + ".isle"),
+                HostInstall.providerCommand(name, "frontend", "", "https://api.polari.isle", "https://" + name + ".isle"));
+        }
+        assertEquals(List.of("pkexec", "isle", "agent", "restart"), HostInstall.restartAgentCommand());
+        for (String url : List.of("http://api.polari.isle", "https://user:pass@api.polari.isle", "https://api.polari.isle/#bad"))
+            assertThrows(IllegalArgumentException.class, () -> HostInstall.providerCommand("test", "frontend", "", url, ""));
+        assertThrows(IllegalArgumentException.class, () -> HostInstall.providerCommand("bad;reboot", "backend", "", "", ""));
+        assertThrows(IllegalArgumentException.class, () -> HostInstall.providerCommand("test", "backend", "", null, ""));
+    }
+
+    @Test
     void sharedUpdateRetryAndJournalCommands() {
         String id = "a".repeat(32), release = "b".repeat(64);
         assertEquals(List.of("isle", "operation", "status", id), HostInstall.operationCommand("status", id));

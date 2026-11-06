@@ -109,6 +109,26 @@ public final class HostInstall {
         return List.of("pkexec", "isle", "update", "apply", release);
     }
 
+    public static List<String> providerCommand(String name, String role, String modules, String backend, String origin) {
+        if (name == null || !name.matches("[a-z0-9][a-z0-9-]{0,40}") || !List.of("frontend", "backend", "both").contains(role))
+            throw new IllegalArgumentException("invalid provider name/role");
+        if (modules == null || !modules.matches("(?:[A-Za-z_][A-Za-z0-9_.-]*(?:,[A-Za-z_][A-Za-z0-9_.-]*)*)?"))
+            throw new IllegalArgumentException("invalid module identifiers");
+        if (role.equals("frontend") && (backend == null || backend.isEmpty())) throw new IllegalArgumentException("frontend requires backend URL");
+        if (backend == null || origin == null) throw new IllegalArgumentException("provider origins required");
+        for (String value : List.of(backend, origin)) {
+            if (value.isEmpty()) continue;
+            java.net.URI uri = java.net.URI.create(value);
+            if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null ||
+                    uri.getQuery() != null || uri.getFragment() != null || !(uri.getPath().isEmpty() || uri.getPath().equals("/")) || uri.getPort() > 65535)
+                throw new IllegalArgumentException("provider URLs must be HTTPS origins");
+        }
+        return List.of("pkexec", "isle", "polari", "instance", "deploy", "--name", name, "--role", role,
+                "--modules", modules, "--backend-url", backend, "--frontend-origin", origin);
+    }
+
+    public static List<String> restartAgentCommand() { return List.of("pkexec", "isle", "agent", "restart"); }
+
     public static List<String> reconcileCommand() { return List.of("pkexec", "isle", "reconcile"); }
 
     /** Extract only our generated ID; arbitrary command output is never executed. */

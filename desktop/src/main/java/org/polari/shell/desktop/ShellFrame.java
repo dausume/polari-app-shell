@@ -370,13 +370,17 @@ final class ShellFrame {
             } catch (Exception e) { o.addProperty("ok", false); o.addProperty("error", e.toString()); }
             return o;
         });
-        for (String method : java.util.List.of("operation.status", "operation.retry", "device.updatePlan", "device.updateApply", "device.reconcile")) {
+        for (String method : java.util.List.of("operation.status", "operation.retry", "device.updatePlan", "device.updateApply", "device.reconcile", "provider.deploy", "agent.restart")) {
             bridge.on(method, p -> {
                 JsonObject o = new JsonObject();
                 try {
                     java.util.List<String> cmd;
                     if (method.startsWith("operation.")) cmd = org.polari.shell.core.host.HostInstall.operationCommand(
                             method.substring("operation.".length()), p.get("id").getAsString());
+                    else if (method.equals("provider.deploy")) cmd = org.polari.shell.core.host.HostInstall.providerCommand(
+                            p.get("name").getAsString(), p.get("role").getAsString(), p.get("modules").getAsString(),
+                            p.get("backendUrl").getAsString(), p.get("frontendOrigin").getAsString());
+                    else if (method.equals("agent.restart")) cmd = org.polari.shell.core.host.HostInstall.restartAgentCommand();
                     else if (method.equals("device.reconcile")) cmd = org.polari.shell.core.host.HostInstall.reconcileCommand();
                     else cmd = org.polari.shell.core.host.HostInstall.updateCommand(
                             method.equals("device.updatePlan") ? "plan" : "apply", p.has("releaseId") ? p.get("releaseId").getAsString() : "");
