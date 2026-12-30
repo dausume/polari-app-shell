@@ -79,7 +79,7 @@ public final class HostInstall {
 
     /**
      * unin-4: non-privileged "is this mesh-app deployed HERE?" —
-     * `test -d /etc/isle-mesh/apps/<name>`. Exit 0 = deployed on
+     * `isle app status <name>`. JSON provides runtime and route evidence on
      * this device (the dpkg query only sees launcher debs). Fixed
      * argv, allowlisted name, so no path traversal is possible.
      *
@@ -91,7 +91,50 @@ public final class HostInstall {
                     "refused: not an installable catalog name: "
                     + name);
         }
-        return List.of("test", "-d", "/etc/isle-mesh/apps/" + name);
+        return List.of("isle", "app", "status", name);
+    }
+
+    /** Fixed shared device-operation commands; no paths or shell fragments. */
+    public static List<String> operationCommand(String action, String id) {
+        if (!List.of("status", "retry").contains(action) || id == null || !id.matches("[a-f0-9]{32}"))
+            throw new IllegalArgumentException("invalid operation action/id");
+        return action.equals("retry") ? List.of("pkexec", "isle", "operation", "retry", id)
+                : List.of("isle", "operation", "status", id);
+    }
+
+    public static List<String> updateCommand(String action, String release) {
+        if (action.equals("plan")) return List.of("isle", "update", "plan");
+        if (!action.equals("apply") || release == null || !release.matches("[a-f0-9]{64}"))
+            throw new IllegalArgumentException("invalid release action/id");
+        return List.of("pkexec", "isle", "update", "apply", release);
+    }
+
+    public static List<String> providerCommand(String name, String role, String modules, String backend, String origin) {
+        if (name == null || !name.matches("[a-z0-9][a-z0-9-]{0,40}") || !List.of("frontend", "backend", "both").contains(role))
+            throw new IllegalArgumentException("invalid provider name/role");
+        if (modules == null || !modules.matches("(?:[A-Za-z_][A-Za-z0-9_.-]*(?:,[A-Za-z_][A-Za-z0-9_.-]*)*)?"))
+            throw new IllegalArgumentException("invalid module identifiers");
+        if (role.equals("frontend") && (backend == null || backend.isEmpty())) throw new IllegalArgumentException("frontend requires backend URL");
+        if (backend == null || origin == null) throw new IllegalArgumentException("provider origins required");
+        for (String value : List.of(backend, origin)) {
+            if (value.isEmpty()) continue;
+            java.net.URI uri = java.net.URI.create(value);
+            if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null ||
+                    uri.getQuery() != null || uri.getFragment() != null || !(uri.getPath().isEmpty() || uri.getPath().equals("/")) || uri.getPort() > 65535)
+                throw new IllegalArgumentException("provider URLs must be HTTPS origins");
+        }
+        return List.of("pkexec", "isle", "polari", "instance", "deploy", "--name", name, "--role", role,
+                "--modules", modules, "--backend-url", backend, "--frontend-origin", origin);
+    }
+
+    public static List<String> restartAgentCommand() { return List.of("pkexec", "isle", "agent", "restart"); }
+
+    public static List<String> reconcileCommand() { return List.of("pkexec", "isle", "reconcile"); }
+
+    /** Extract only our generated ID; arbitrary command output is never executed. */
+    public static String operationId(String output) {
+        var match = Pattern.compile("(?m)^Operation: ([a-f0-9]{32})$").matcher(output);
+        return match.find() ? match.group(1) : "";
     }
 
     /** Non-privileged status/list — no pkexec, safe to run freely. */
